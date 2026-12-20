@@ -1,0 +1,17 @@
+# Manuscripts and anything made from them stay out of the repository
+*.docx
+*.pdf
+*.tif
+*.tiff
+examples/
+
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+.venv/
+.claude/
+
+# Development notes
+dev/

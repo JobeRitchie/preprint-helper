@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "preprint-helper"
+description = "Check a manuscript .docx for errors, and lay it out as a preprint PDF"
+dynamic = ["version"]
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Jobe Ritchie" }]
+requires-python = ">=3.11"
+dependencies = ["lxml>=4.9", "scipy>=1.10", "reportlab>=4.0", "pillow>=9"]
+
+[project.optional-dependencies]
+test = ["pytest", "defusedxml", "pymupdf"]
+
+[project.scripts]
+preprint-helper = "preprint_helper.cli:main"
+
+[tool.setuptools]
+packages = ["preprint_helper", "preprint_helper.check", "preprint_helper.format"]
+
+[tool.setuptools.dynamic]
+version = { attr = "preprint_helper.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["vendor"]

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.4 (2026-12-20)
+
+- A "Running title:" line is used as the header of each page and is not printed on the title page.
+- A title that runs over two lines is joined into one.
+- The author line is found by its affiliation numbers or list of names.
+- A correspondence address is printed as one line.
+
 ## 1.0.3 (2026-12-20)
 
 - A page that a figure fills is followed by a page of text, so figure pages no longer come

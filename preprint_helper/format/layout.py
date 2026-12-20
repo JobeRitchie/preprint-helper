@@ -363,7 +363,7 @@ class Renderer:
         c.drawString(MARGIN, 0.45 * INCH, "Preprint, not peer reviewed")
         c.drawRightString(MARGIN + self.width, 0.45 * INCH, str(self.number))
         if self.number > 1:
-            title = self.ms.title_text
+            title = self.ms.running_title or self.ms.title_text
             while pdfmetrics.stringWidth(title, "Sans", 7) > self.width:
                 title = title.rstrip(".").rsplit(" ", 1)[0] + "..."
             c.drawString(MARGIN, self.page_height - 0.5 * INCH, title)

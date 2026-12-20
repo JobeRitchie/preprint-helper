@@ -68,6 +68,7 @@ class Manuscript:
     authors: str = ""
     authors_text: str = ""
     affiliations: list[str] = field(default_factory=list)
+    running_title: str = ""
     abstract: list[str] = field(default_factory=list)
     blocks: list[Block] = field(default_factory=list)
     figures: dict[int, Figure] = field(default_factory=dict)
@@ -185,12 +186,27 @@ def _split(paras: list[_Para], out: Manuscript) -> None:
     if start is None or start > first:
         out.warnings.append("no Abstract heading found before the first section")
         start = first
-    front = paras[:start]
+    front = []
+    for p in paras[:start]:
+        if m := re.match(r"(?:running|short)\s+(?:title|head)\s*[:.]?\s*(.+)", p.text, re.I):
+            out.running_title = m[1].strip()        # printed at the top of each page, not on the title page
+        else:
+            front.append(p)
+    # The authors are the first line with affiliation numbers or a list of names. A title that
+    # runs over two lines comes before it.
+    names = next((i for i, p in enumerate(front) if i and ("<super>" in p.markup or p.text.count(",") >= 2)), 1)
     if front:
-        out.title, out.title_text = plain(front[0].markup), front[0].text
-    if len(front) > 1:
-        out.authors, out.authors_text = plain(front[1].markup), front[1].text
-    out.affiliations = [plain(p.markup) for p in front[2:]]
+        out.title = " ".join(plain(p.markup).strip() for p in front[:names])
+        out.title_text = " ".join(p.text.strip() for p in front[:names])
+    if len(front) > names:
+        out.authors, out.authors_text = plain(front[names].markup), front[names].text
+    # The lines of a correspondence address become one line.
+    rest = [plain(p.markup).strip() for p in front[names + 1:]]
+    at = next((i for i, line in enumerate(rest) if re.match(r"\W*correspond", line, re.I)), len(rest))
+    out.affiliations = rest[:at]
+    if rest[at:]:
+        head, *lines = rest[at:]
+        out.affiliations.append(f"{head.rstrip(': ')}: " + ", ".join(x.rstrip(",") for x in lines) if lines else head)
     abstract = paras[start:first]
     if abstract and not re.fullmatch(r"(abstract|summary)\s*:?", abstract[0].text, re.I):
         abstract[0].markup = re.sub(r"^(<b>)?(abstract|summary)\s*[:.]?\s*", r"\1", abstract[0].markup, flags=re.I)

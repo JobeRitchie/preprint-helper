@@ -222,6 +222,7 @@ class Renderer:
     def draw(self) -> list[str]:
         items, waiting = self.items(), []
         y = self._front_matter()
+        figure_page = False
         while True:
             height = y - self.floor
             if height > 1.2 * INCH and items:
@@ -237,9 +238,15 @@ class Renderer:
             if not items and not waiting:
                 break
             self.number += 1
+            # A page of text follows a page that a figure filled, while there is body text left for it.
+            body_left = any(i.outline and i.outline[0].lower().startswith(("references", "bibliography")) for i in items)
+            if figure_page and body_left and not items[0].figure:
+                y, figure_page = self.page_height - TOP, False
+                continue
             if not waiting:
                 items, waiting = self._cited_on_this_page(items)
             y = self._figures(waiting)
+            figure_page = y - self.floor <= 1.2 * INCH
         self.canvas.save()
         return self.warnings
 

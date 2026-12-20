@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 (2026-12-20)
+
+- A page that a figure fills is followed by a page of text, so figure pages no longer come
+  two in a row while there is body text left.
+
 ## 1.0.2 (2026-12-20)
 
 - Figures are placed with the results that describe them. A mention of a later figure in the

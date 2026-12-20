@@ -26,7 +26,18 @@ SECTION = re.compile(r"(?:\d+\.?\s+)?(introduction|background|(?:materials? and 
                      r"author contributions|(?:conflicts?|declarations?|competing) .{0,30}interests?|"
                      r"(?:data|code) .{0,30}availability)\s*:?$", re.I)
 LEGEND = re.compile(r"Fig(?:ure)?\.?\s*(\d+)\s*[.:|]\s*", re.I)
-CITATION = re.compile(r"\bFig(?:ure)?s?\.?\s*(\d+)", re.I)
+_ONE = r"\d+[A-Za-z]?(?:\s*[-\u2013]\s*\d*[A-Za-z]?)?"
+CITATION = re.compile(rf"\bFig(?:ure)?s?\.?\s*({_ONE}(?:\s*(?:,|,?\s*and\b|&)\s*{_ONE})*)", re.I)
+CAPTIONS = re.compile(r"figures?(\s+(captions?|legends?))?\s*:?", re.I)
+
+
+def cited_figures(text: str) -> set[int]:
+    """Every figure number in "Fig. 2", "Figs. 4A, 5A" and "Figs. 3-5"."""
+    found = set()
+    for group in CITATION.findall(text):
+        for first, last in re.findall(r"(\d+)[A-Za-z]?(?:\s*[-\u2013]\s*(\d+)(?![A-Za-z\d]))?", group):
+            found.update(range(int(first), int(last or first) + 1))
+    return found
 IMAGE_TYPES = (".png", ".tif", ".tiff", ".jpg", ".jpeg")
 
 
@@ -194,6 +205,8 @@ def _split(paras: list[_Para], out: Manuscript) -> None:
             out.blocks.append(Block("section", escape(p.text.rstrip(":").capitalize()), p.text))
         elif section in ("references", "bibliography"):
             out.blocks.append(Block("reference", p.markup, p.text))
+        elif CAPTIONS.fullmatch(p.text.strip()):
+            continue                    # the heading over the legends, which are printed with their figures
         elif p.style.lower().startswith("heading") or (len(p.text) < 130 and p.text[-1] not in ".?!:;,"):
             out.blocks.append(Block("heading", plain(p.markup), p.text))
         else:
@@ -252,16 +265,23 @@ def _add_figures(legends, external, out: Manuscript) -> None:
     for n in sorted(set(external) - set(legends)):
         out.warnings.append(f"{external[n].name} was not used: the manuscript has no Figure {n} legend")
 
-    # Each figure comes with the paragraph that first cites it, and never overtakes a lower number.
+    # Each figure comes with the first paragraph that cites it after the figure before it. A passing
+    # mention of Figure 4 in the Methods does not pull Figures 2 and 3 out of the Results. Two figures
+    # cited together go to different paragraphs when a later one cites the second again.
+    body = next((i for i, b in enumerate(out.blocks)
+                 if b.kind == "section" and b.text.lower().startswith(("references", "bibliography"))), len(out.blocks))
+    cites = {i: cited_figures(b.text) for i, b in enumerate(out.blocks[:body]) if b.kind == "text"}
+    before: dict[int, list[int]] = {}
+    at = -1
+    for n in sorted(out.figures):
+        later = [i for i, found in cites.items() if n in found and i >= at]
+        at = next((i for i in later if i > at), later[0] if later else body)
+        if not later:
+            out.warnings.append(f"Figure {n} is not cited in the text, so it is placed at the end")
+        before.setdefault(at, []).append(n)
     placed: list[Block] = []
-    waiting = sorted(out.figures)
-    for b in out.blocks:
-        if b.kind == "section" and b.text.lower().startswith(("references", "bibliography")):
-            placed += [Block("figure", figure=n) for n in waiting]
-            waiting = []
-        if b.kind == "text":
-            cited = [n for n in map(int, CITATION.findall(b.text)) if n in waiting]
-            while waiting and cited and waiting[0] <= max(cited):
-                placed.append(Block("figure", figure=waiting.pop(0)))
+    for i, b in enumerate(out.blocks):
+        placed += [Block("figure", figure=n) for n in before.get(i, [])]
         placed.append(b)
-    out.blocks = placed + [Block("figure", figure=n) for n in waiting]
+    placed += [Block("figure", figure=n) for n in before.get(len(out.blocks), [])]
+    out.blocks = placed

@@ -10,7 +10,7 @@ from helpers import W, make_docx, make_manuscript
 from PIL import Image
 
 from preprint_helper.format.cli import main
-from preprint_helper.format.reader import read
+from preprint_helper.format.reader import cited_figures, read
 
 fitz = pytest.importorskip("fitz")
 
@@ -140,3 +140,30 @@ def test_partial_figure_folder_is_reported(tmp_path, capsys, manuscript):
     out = capsys.readouterr().out
     assert "Figure 1: Figure 1.tif" in out and "Figure 2: the document" in out
     assert "no file for Figure 2" in out and "Supplemental Figure 2.tif was not used" in out
+
+
+@pytest.mark.parametrize("text, figures", [
+    ("(Figs. 4A, 5A)", {4, 5}), ("Figs 4B and 5B are", {4, 5}), ("(Figs. 4C-G, 5C-G)", {4, 5}),
+    ("(Figs. 3-5).", {3, 4, 5}), ("Fig. 2a-c, n = 12", {2}), ("Figure 1 and in 30 rats", {1}),
+])
+def test_every_figure_in_a_citation_is_read(text, figures):
+    assert cited_figures(text) == figures
+
+
+def test_each_figure_goes_with_its_own_results(tmp_path):
+    """A mention of Figure 3 in the Methods does not bring Figures 2 and 3 forward, and figures cited together are spread out."""
+    source = make_docx(tmp_path / "m.docx", [
+        "A title", "A. Author", "Abstract", "Short.", "Methods",
+        "The design is shown (Fig. 1a).", "Networks were built as before (Fig. 3A).",
+        "Results", "The first result (Fig. 2a).", "Both networks agreed (Figs. 2B, 3B).", "The second network (Fig. 3c).",
+        "Figure captions", "Figure 1. One.", "Figure 2. Two.", "Figure 3. Three.", "Figure 4. Never cited.",
+        "References", "1. A reference."])
+    for n in (1, 2, 3, 4):
+        Image.new("RGB", (2400, 1200), "navy").save(tmp_path / f"Figure {n}.png")
+    ms = read(source, tmp_path)
+    order = [b.figure or b.text for b in ms.blocks if b.kind in ("figure", "text")]
+    assert order == [1, "The design is shown (Fig. 1a).", "Networks were built as before (Fig. 3A).",
+                     2, "The first result (Fig. 2a).", 3, "Both networks agreed (Figs. 2B, 3B).",
+                     "The second network (Fig. 3c).", 4]
+    assert not any(b.text == "Figure captions" for b in ms.blocks)
+    assert "Figure 4 is not cited in the text, so it is placed at the end" in ms.warnings

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2 (2026-12-20)
+
+- Figures are placed with the results that describe them. A mention of a later figure in the
+  Methods no longer pulls the earlier figures forward with it.
+- Citations such as `Figs. 4A, 5A` and `Figs. 3-5` now count for every figure they name.
+- A "Figure captions" heading above legends at the end of the manuscript is not printed.
+- A figure that is never cited is placed at the end, with a warning.
+
 ## 1.0.1 (2026-12-20)
 
 - `Preprint Helper.bat` offers to install the packages the first time it starts.
